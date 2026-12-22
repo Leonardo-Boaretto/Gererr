@@ -1,0 +1,88 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  site:
+    name: Site (PHP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir sintaxe
+        run: find site -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Teste de ponta a ponta (compra, webhook, ativação, reembolso)
+        run: php site/tests/rodar.php
+
+  app:
+    name: App Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: desktop/global.json
+
+      - name: Testes do Core
+        run: dotnet test --project desktop/tests/Gaveta.Core.Tests
+
+      - name: Versão
+        id: versao
+        shell: pwsh
+        run: |
+          $v = "1.0.0"
+          if ("${{ github.ref_type }}" -eq "tag") { $v = "${{ github.ref_name }}".TrimStart("v") }
+          "valor=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Bloquear versão oficial sem chave pública
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          if (Select-String -Path desktop/src/Gaveta.Core/Licenciamento/ChavePublica.cs -Pattern 'COLE_AQUI' -Quiet) {
+            Write-Error "Cole a chave pública em ChavePublica.cs antes de lançar uma versão: sem ela o app abre sem pedir ativação."
+            exit 1
+          }
+          if (Select-String -Path desktop/src/Gaveta.Core/Configuracao.cs -Pattern 'seudominio' -Quiet) {
+            Write-Error "Troque UrlSite em Configuracao.cs pelo endereço real do site."
+            exit 1
+          }
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Compilar e publicar
+        run: >
+          msbuild desktop/src/Gaveta.App/Gaveta.App.csproj
+          /restore /t:Publish
+          /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64
+          /p:Version=${{ steps.versao.outputs.valor }}
+          /p:PublishDir=${{ github.workspace }}\publicado\
+          /v:minimal
+
+      - name: Gerar instalador (Velopack)
+        shell: pwsh
+        run: |
+          dotnet tool install -g vpk --version 1.2.161
+          vpk pack `
+            --packId Gaveta `
+            --packVersion ${{ steps.versao.outputs.valor }} `
+            --packDir publicado `
+            --mainExe Gaveta.exe `
+            --packTitle Gaveta `
+            --packAuthors Gaveta `
+            --icon desktop/src/Gaveta.App/Assets/Gaveta.ico `
+            --outputDir instalador
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gaveta-${{ steps.versao.outputs.valor }}
+          path: instalador/
+          if-no-files-found: error

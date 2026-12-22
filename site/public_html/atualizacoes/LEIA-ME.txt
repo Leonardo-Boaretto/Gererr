@@ -1,0 +1,3 @@
+Coloque aqui TODOS os arquivos da pasta "instalador" gerada pelo GitHub Actions
+(releases.win.json, os .nupkg e o Setup). É daqui que o app baixa atualizações
+quando o usuário clica em "Procurar atualizações".

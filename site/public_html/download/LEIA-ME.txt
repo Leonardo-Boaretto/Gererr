@@ -1,0 +1,2 @@
+Coloque aqui o instalador gerado pelo GitHub Actions, com o nome Gaveta-Setup.exe
+(o arquivo Gaveta-win-Setup.exe do artefato, renomeado).

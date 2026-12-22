@@ -1,0 +1,15 @@
+# Segredos do site: nunca vão pro Git
+site/app/config.php
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+publicado/
+instalador/
+Releases/
+
+# Sistema
+.DS_Store
+Thumbs.db

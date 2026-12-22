@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Gaveta.App.Controles.PainelPasta"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:modelos="using:Gaveta.App.Modelos"
+    KeyboardAcceleratorPlacementMode="Hidden">
+
+    <UserControl.Resources>
+        <Style x:Key="BotaoBarra" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style x:Key="BotaoCabecalho" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="4,6" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <UserControl.KeyboardAccelerators>
+        <KeyboardAccelerator Key="C" Modifiers="Control" Invoked="Atalho_Invoked" />
+        <KeyboardAccelerator Key="X" Modifiers="Control" Invoked="Atalho_Invoked" />
+        <KeyboardAccelerator Key="V" Modifiers="Control" Invoked="Atalho_Invoked" />
+        <KeyboardAccelerator Key="N" Modifiers="Control,Shift" Invoked="Atalho_Invoked" />
+        <KeyboardAccelerator Key="L" Modifiers="Control" Invoked="Atalho_Invoked" />
+        <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="Atalho_Invoked" />
+        <KeyboardAccelerator Key="Delete" Invoked="Atalho_Invoked" />
+        <KeyboardAccelerator Key="F2" Invoked="Atalho_Invoked" />
+        <KeyboardAccelerator Key="F5" Invoked="Atalho_Invoked" />
+        <KeyboardAccelerator Key="Back" Invoked="Atalho_Invoked" />
+        <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="Atalho_Invoked" />
+        <KeyboardAccelerator Key="Right" Modifiers="Menu" Invoked="Atalho_Invoked" />
+        <KeyboardAccelerator Key="Up" Modifiers="Menu" Invoked="Atalho_Invoked" />
+        <KeyboardAccelerator Key="Enter" Modifiers="Menu" Invoked="Atalho_Invoked" />
+    </UserControl.KeyboardAccelerators>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Navegação, endereço e busca -->
+        <Grid Padding="8,8,8,4" ColumnSpacing="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="280" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="BotaoVoltar" Click="Voltar_Click" Style="{StaticResource BotaoBarra}" ToolTipService.ToolTip="Voltar (Alt+Seta para a esquerda)">
+                <FontIcon FontSize="14" Glyph="&#xE72B;" />
+            </Button>
+            <Button x:Name="BotaoAvancar" Grid.Column="1" Click="Avancar_Click" Style="{StaticResource BotaoBarra}" ToolTipService.ToolTip="Avançar (Alt+Seta para a direita)">
+                <FontIcon FontSize="14" Glyph="&#xE72A;" />
+            </Button>
+            <Button x:Name="BotaoSubir" Grid.Column="2" Click="Subir_Click" Style="{StaticResource BotaoBarra}" ToolTipService.ToolTip="Pasta acima (Alt+Seta para cima)">
+                <FontIcon FontSize="14" Glyph="&#xE74A;" />
+            </Button>
+            <Button Grid.Column="3" Click="Atualizar_Click" Style="{StaticResource BotaoBarra}" ToolTipService.ToolTip="Atualizar (F5)">
+                <FontIcon FontSize="14" Glyph="&#xE72C;" />
+            </Button>
+            <TextBox
+                x:Name="CampoEndereco"
+                Grid.Column="4"
+                Margin="4,0"
+                GotFocus="Endereco_GotFocus"
+                IsSpellCheckEnabled="False"
+                KeyDown="Endereco_KeyDown"
+                LostFocus="Endereco_LostFocus" />
+            <TextBox
+                x:Name="CampoBusca"
+                Grid.Column="5"
+                IsSpellCheckEnabled="False"
+                KeyDown="Busca_KeyDown"
+                TextChanged="Busca_TextChanged" />
+        </Grid>
+
+        <!-- Comandos -->
+        <CommandBar
+            x:Name="Comandos"
+            Grid.Row="1"
+            Margin="4,0"
+            HorizontalAlignment="Left"
+            Background="Transparent"
+            DefaultLabelPosition="Right">
+            <AppBarButton x:Name="BotaoNovaPasta" Click="NovaPasta_Click" KeyboardAcceleratorTextOverride="Ctrl+Shift+N" Label="Nova pasta">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#xE8F4;" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarSeparator />
+            <AppBarButton x:Name="BotaoRecortar" Click="Recortar_Click" Icon="Cut" KeyboardAcceleratorTextOverride="Ctrl+X" Label="Recortar" />
+            <AppBarButton x:Name="BotaoCopiar" Click="Copiar_Click" Icon="Copy" KeyboardAcceleratorTextOverride="Ctrl+C" Label="Copiar" />
+            <AppBarButton x:Name="BotaoColar" Click="Colar_Click" Icon="Paste" KeyboardAcceleratorTextOverride="Ctrl+V" Label="Colar" />
+            <AppBarButton x:Name="BotaoRenomear" Click="Renomear_Click" Icon="Rename" KeyboardAcceleratorTextOverride="F2" Label="Renomear" />
+            <AppBarButton x:Name="BotaoExcluir" Click="Excluir_Click" Icon="Delete" KeyboardAcceleratorTextOverride="Del" Label="Excluir" />
+            <AppBarSeparator />
+            <AppBarToggleButton x:Name="BotaoSubpastas" Click="Subpastas_Click" Label="Buscar em subpastas">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE721;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
+            <AppBarToggleButton x:Name="BotaoOcultos" Click="Ocultos_Click" Label="Itens ocultos">
+                <AppBarToggleButton.Icon>
+                    <FontIcon Glyph="&#xE7B3;" />
+                </AppBarToggleButton.Icon>
+            </AppBarToggleButton>
+            <CommandBar.SecondaryCommands>
+                <AppBarButton x:Name="BotaoFavorito" Click="Favorito_Click" Label="Adicionar aos favoritos">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE734;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarButton Click="CopiarCaminho_Click" Label="Copiar caminho">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE8C8;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarButton Click="AbrirExplorador_Click" Label="Abrir no Explorador">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE838;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarButton Click="Propriedades_Click" KeyboardAcceleratorTextOverride="Alt+Enter" Label="Propriedades">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE946;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+            </CommandBar.SecondaryCommands>
+        </CommandBar>
+
+        <InfoBar x:Name="Aviso" Grid.Row="2" Margin="12,4,12,4" IsOpen="False" />
+
+        <!-- Lista -->
+        <Grid Grid.Row="3">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Margin="16,0,32,0" ColumnSpacing="12" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="170" />
+                    <ColumnDefinition Width="100" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="CabNome" Click="Ordenar_Click" Content="Nome" Style="{StaticResource BotaoCabecalho}" Tag="Nome" />
+                <Button x:Name="CabModificado" Grid.Column="1" Click="Ordenar_Click" Content="Modificado" Style="{StaticResource BotaoCabecalho}" Tag="Modificado" />
+                <Button x:Name="CabTipo" Grid.Column="2" Click="Ordenar_Click" Content="Tipo" Style="{StaticResource BotaoCabecalho}" Tag="Tipo" />
+                <Button x:Name="CabTamanho" Grid.Column="3" Click="Ordenar_Click" Content="Tamanho" HorizontalContentAlignment="Right" Style="{StaticResource BotaoCabecalho}" Tag="Tamanho" />
+            </Grid>
+
+            <ListView
+                x:Name="Lista"
+                Grid.Row="1"
+                AllowDrop="True"
+                CanDragItems="True"
+                ContextRequested="Lista_ContextRequested"
+                DoubleTapped="Lista_DoubleTapped"
+                DragEnter="Lista_DragEnter"
+                DragItemsStarting="Lista_DragItemsStarting"
+                DragLeave="Lista_DragLeave"
+                DragOver="Lista_DragOver"
+                Drop="Lista_Drop"
+                KeyDown="Lista_KeyDown"
+                SelectionChanged="Lista_SelectionChanged"
+                SelectionMode="Extended">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                        <Setter Property="MinHeight" Value="34" />
+                        <Setter Property="Padding" Value="8,0,12,0" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="modelos:LinhaArquivo">
+                        <Grid ColumnSpacing="12" Opacity="{x:Bind Opacidade}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="150" />
+                                <ColumnDefinition Width="170" />
+                                <ColumnDefinition Width="100" />
+                            </Grid.ColumnDefinitions>
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon FontSize="16" Foreground="{x:Bind Cor}" Glyph="{x:Bind Glifo}" />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{x:Bind Nome}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Nome}" />
+                            </Grid>
+                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind Modificado}" />
+                            <TextBlock Grid.Column="2" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind Tipo}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind Tamanho}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <TextBlock
+                x:Name="Vazio"
+                Grid.Row="1"
+                Margin="0,48,0,0"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                IsHitTestVisible="False"
+                Visibility="Collapsed" />
+        </Grid>
+
+        <TextBlock
+            x:Name="Status"
+            Grid.Row="4"
+            Padding="16,6"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Style="{StaticResource CaptionTextBlockStyle}" />
+    </Grid>
+</UserControl>

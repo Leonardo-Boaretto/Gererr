@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Gaveta.App/Gaveta.App.csproj" />
+    <Project Path="src/Gaveta.Core/Gaveta.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Gaveta.Core.Tests/Gaveta.Core.Tests.csproj" />
+  </Folder>
+</Solution>
