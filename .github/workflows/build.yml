@@ -33,7 +33,8 @@ jobs:
           global-json-file: desktop/global.json
 
       - name: Testes do Core
-        run: dotnet test --project desktop/tests/Gaveta.Core.Tests
+        working-directory: desktop
+        run: dotnet test --project tests/Gaveta.Core.Tests
 
       - name: Versão
         id: versao
