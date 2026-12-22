@@ -95,7 +95,7 @@ public sealed partial class PaginaArquivos : UserControl
             else
                 NovaAba(entrada.Caminho);
         }
-        if (sender == ListaUnidades)
+        if (ReferenceEquals(sender, ListaUnidades))
             CarregarUnidades(); // pen drive novo aparece ao clicar
     }
 
