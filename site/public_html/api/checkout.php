@@ -1,5 +1,5 @@
 <?php
-// Recebe o formulário da loja, cria o pedido e manda o cliente para o Mercado Pago.
+// Recebe o formulário da loja, cria o pedido e manda o cliente para o checkout da InfinitePay.
 declare(strict_types=1);
 require __DIR__ . '/../../app/bootstrap.php';
 
@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: ../loja.php', true, 303);
     exit;
 }
-if (!mercado_pago_configurado()) {
+if (!pagamento_configurado()) {
     voltar_para_loja('As vendas abrem em breve.');
 }
 if (($_POST['site'] ?? '') !== '') { // campo-isca para robôs
@@ -30,11 +30,12 @@ if (($_POST['aceite'] ?? '') !== 'sim') {
 
 try {
     $pedido = Pedidos::criar($email);
-    $preferencia = MercadoPago::criarPreferencia($pedido);
-    Banco::executar('UPDATE pedidos SET mp_preferencia_id = ? WHERE id = ?', [(string) $preferencia['id'], $pedido['id']]);
+    $link = InfinitePay::criarLink($pedido);
+    // Guarda a URL antes de qualquer outra coisa: a API não deixa consultar o link depois.
+    Banco::executar('UPDATE pedidos SET ip_link_url = ? WHERE id = ?', [$link, $pedido['id']]);
 } catch (Throwable $erro) {
     registrar_erro('checkout: ' . $erro->getMessage());
-    voltar_para_loja('Não conseguimos falar com o Mercado Pago agora. Tente de novo em alguns minutos.');
+    voltar_para_loja('Não conseguimos abrir o pagamento agora. Tente de novo em alguns minutos.');
 }
 
-header('Location: ' . $preferencia['init_point'], true, 303);
+header('Location: ' . $link, true, 303);

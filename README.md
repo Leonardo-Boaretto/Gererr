@@ -11,11 +11,11 @@ desktop/   o app (WinUI 3 + .NET 10)
 
 ## Como a licença funciona
 
-1. O cliente paga no Mercado Pago. O webhook confirma o pagamento direto na API e gera uma chave (`XXXXX-XXXXX-XXXXX-XXXXX`), mostrada na tela e enviada por e-mail.
+1. O cliente paga no checkout da InfinitePay (Pix ou cartão). Quando ele volta pro site, ou quando chega o aviso (webhook), o site confirma o pagamento na própria InfinitePay e gera uma chave (`XXXXX-XXXXX-XXXXX-XXXXX`), mostrada na tela e enviada por e-mail.
 2. No app, a chave é enviada junto com uma identificação do Windows (hash do `MachineGuid`).
 3. Na primeira ativação a chave fica presa àquele computador. O site devolve uma licença assinada (Ed25519) que o app guarda e confere sem internet.
 4. Formatar o Windows gera outro `MachineGuid`, e a licença deixa de valer. A mesma chave não ativa em outro PC (o site responde 409).
-5. Reembolso ou estorno revoga a chave. No painel admin dá pra liberar uma chave à mão, se você quiser abrir uma exceção.
+5. Reembolso: a InfinitePay não deixa estornar pela API nem assina os avisos, então o cancelamento é manual. Depois de devolver o dinheiro pelo app da InfinitePay, clique em **Reembolsei** na chave, no painel admin. No mesmo painel dá pra liberar uma chave para outro PC, se você quiser abrir uma exceção.
 
 ## Colocar o site no ar (Hostinger, plano compartilhado)
 
@@ -34,14 +34,19 @@ desktop/   o app (WinUI 3 + .NET 10)
    ```
    Cole o resultado em `admin_senha_hash`.
 
-Enquanto o Mercado Pago não estiver configurado, a loja mostra "As vendas abrem em breve" e o resto do site funciona.
+Enquanto a InfinitePay não estiver configurada, a loja mostra "As vendas abrem em breve" e o resto do site funciona.
 
-## Mercado Pago (depois)
+## InfinitePay (depois)
 
-1. Em mercadopago.com.br/developers, crie uma aplicação (Checkout Pro).
-2. Copie o **Access Token de produção** para `mp_access_token`.
-3. Em Webhooks, cadastre `https://seudominio.com.br/api/webhook.php`, marque o evento **Pagamentos** e copie a **assinatura secreta** para `mp_webhook_secret`.
-4. Teste com as credenciais de teste antes de trocar pelas de produção.
+Precisa de conta de lojista na InfinitePay. Não tem taxa de adesão: só a taxa de cada venda.
+
+1. No app ou na Conta Web, abra **Configurações do Checkout** e ligue **Habilitar checkout integrado**.
+2. Coloque sua InfiniteTag, sem o `$`, em `ip_handle`. Só com isso a loja já abre.
+3. Recomendado: na mesma tela, crie uma **API Key** (começa com `inchk_`, aparece uma vez só) e cole em `ip_api_key`. Com ela, cada link aceita um pagamento só e expira em 2 dias.
+4. Não precisa cadastrar webhook: o endereço `/api/webhook.php` vai junto em cada link.
+5. Não existe ambiente de teste. Pra testar, mude `preco_centavos` para `100` (R$ 1,00, o mínimo), compre, confira se a chave chegou e ativou, estorne pelo app e volte o preço.
+
+O aviso da InfinitePay não tem assinatura. Por isso o site nunca confia nele sozinho: todo aviso é conferido em `/payment_check` antes de liberar a chave.
 
 ## O app
 
@@ -83,4 +88,4 @@ php site/tests/rodar.php
 dotnet test --project desktop/tests/Gaveta.Core.Tests
 ```
 
-O teste do site sobe um Mercado Pago falso e passa pela compra inteira: checkout, webhook com assinatura, geração da chave, ativação, troca de PC e reembolso. O do app inclui uma licença assinada pelo PHP de verdade, conferida pelo C#.
+O teste do site sobe uma InfinitePay falsa e passa pela compra inteira: checkout, aviso forjado (recusado), aviso verdadeiro, volta do checkout, geração da chave, ativação, troca de PC e reembolso. O do app inclui uma licença assinada pelo PHP de verdade, conferida pelo C#.

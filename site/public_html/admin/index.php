@@ -50,6 +50,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($acao === 'revogar') {
                 Banco::executar("UPDATE licencas SET status = 'revogada' WHERE id = ?", [$id]);
                 $mensagem = "Licença #$id cancelada.";
+            } elseif ($acao === 'reembolsar') {
+                $linha = Banco::linha('SELECT pedido_id FROM licencas WHERE id = ?', [$id]);
+                if (!$linha || !$linha['pedido_id']) {
+                    throw new InvalidArgumentException('Essa chave não veio de uma compra.');
+                }
+                Pedidos::marcarReembolsado((int) $linha['pedido_id']);
+                $mensagem = "Pedido #{$linha['pedido_id']} marcado como reembolsado e chave #$id cancelada.";
             } elseif ($acao === 'reativar') {
                 Banco::executar("UPDATE licencas SET status = 'ativa' WHERE id = ?", [$id]);
                 $mensagem = "Licença #$id ativa de novo.";
@@ -135,7 +142,7 @@ function botao_acao(string $acao, int $id, string $texto, string $confirmar = ''
 
     <?php if ($mensagem): ?><div class="alerta alerta--ok" role="status"><?= e($mensagem) ?></div><?php endif; ?>
     <?php if ($erro): ?><div class="alerta alerta--erro" role="alert"><?= e($erro) ?></div><?php endif; ?>
-    <?php if (!mercado_pago_configurado()): ?><div class="alerta alerta--info">Mercado Pago ainda não configurado: a loja mostra "vendas em breve". Chaves criadas aqui funcionam normalmente.</div><?php endif; ?>
+    <?php if (!pagamento_configurado()): ?><div class="alerta alerta--info">InfinitePay ainda não configurada: a loja mostra "vendas em breve". Chaves criadas aqui funcionam normalmente.</div><?php endif; ?>
 
     <div class="numeros">
       <div class="painel"><span class="pequeno">Vendas pagas</span><strong><?= (int) $totais['pagos'] ?></strong></div>
@@ -177,6 +184,7 @@ function botao_acao(string $acao, int $id, string $texto, string $confirmar = ''
             <?= $l['status'] === 'ativa'
                 ? botao_acao('revogar', $id, 'Cancelar', 'Cancelar esta chave? O app não vai mais aceitar ela em novas ativações.')
                 : botao_acao('reativar', $id, 'Reativar') ?>
+            <?= $l['pedido_id'] && $l['status'] === 'ativa' ? botao_acao('reembolsar', $id, 'Reembolsei', 'Você já devolveu o dinheiro pelo app da InfinitePay? Isso cancela a chave e marca o pedido como reembolsado.') : '' ?>
             <?= $l['dispositivo_hash'] ? botao_acao('liberar', $id, 'Liberar PC', 'Liberar esta chave para ser ativada em outro computador? Use só em casos excepcionais.') : '' ?>
           </td>
         </tr>

@@ -5,9 +5,10 @@ CREATE TABLE IF NOT EXISTS pedidos (
     token            CHAR(32)     NOT NULL UNIQUE,
     email            VARCHAR(255) NOT NULL,
     valor_centavos   INT UNSIGNED NOT NULL,
-    status           VARCHAR(20)  NOT NULL, -- pendente, pago, reembolsado, estornado
-    mp_preferencia_id VARCHAR(80) NULL,
-    mp_pagamento_id  VARCHAR(40)  NULL,
+    status           VARCHAR(20)  NOT NULL, -- pendente, pago, reembolsado
+    ip_link_url      VARCHAR(500) NULL,
+    ip_slug          VARCHAR(80)  NULL,
+    ip_transacao     VARCHAR(80)  NULL,
     criado_em        DATETIME     NOT NULL,
     pago_em          DATETIME     NULL,
     INDEX (email)

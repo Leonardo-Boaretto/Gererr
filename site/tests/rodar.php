@@ -1,6 +1,6 @@
 <?php
 // Teste de ponta a ponta do site: php tests/rodar.php
-// Sobe o site e um Mercado Pago falso com o servidor embutido do PHP, usando SQLite.
+// Sobe o site e uma InfinitePay falsa com o servidor embutido do PHP, usando SQLite.
 declare(strict_types=1);
 
 $raiz = dirname(__DIR__);
@@ -9,9 +9,8 @@ mkdir($tmp);
 
 $par = sodium_crypto_sign_keypair();
 $publica = sodium_crypto_sign_publickey($par);
-$segredoWebhook = 'segredo-de-teste';
 $portaSite = 18080;
-$portaMp = 18081;
+$portaIp = 18081;
 
 $pdo = new PDO("sqlite:$tmp/banco.sqlite");
 $pdo->exec(file_get_contents("$raiz/app/sql/sqlite.sql"));
@@ -25,21 +24,21 @@ $config = [
     'cripto_chave' => base64_encode(sodium_crypto_secretbox_keygen()),
     'admin_senha_hash' => password_hash('admin123', PASSWORD_DEFAULT),
     'email_remetente' => 'nao-responda@exemplo.com',
-    'mp_access_token' => 'TEST-token', 'mp_webhook_secret' => $segredoWebhook,
-    'mp_api_base' => "http://127.0.0.1:$portaMp",
+    'ip_handle' => 'loja-teste', 'ip_api_key' => 'inchk_teste',
+    'ip_api_base' => "http://127.0.0.1:$portaIp",
 ];
 file_put_contents("$tmp/config.php", '<?php return ' . var_export($config, true) . ';');
-$dadosMp = "$tmp/pagamentos.json";
+$dadosIp = "$tmp/pagamentos.json";
 
 // sendmail falso: o mail() grava o e-mail num arquivo em vez de enviar.
 file_put_contents("$tmp/sendmail.sh", "#!/bin/sh\ncat >> $tmp/emails.txt\n");
 chmod("$tmp/sendmail.sh", 0755);
 
-$env = ['GAVETA_CONFIG' => "$tmp/config.php", 'MOCK_MP_DADOS' => $dadosMp, 'PATH' => getenv('PATH')];
+$env = ['GAVETA_CONFIG' => "$tmp/config.php", 'MOCK_IP_DADOS' => $dadosIp, 'PATH' => getenv('PATH')];
 $ini = "-d sendmail_path=$tmp/sendmail.sh -d error_log=$tmp/erros.log -d log_errors=1";
 $site = proc_open("exec php $ini -S 127.0.0.1:$portaSite -t $raiz/public_html", [1 => ['file', "$tmp/site.log", 'a'], 2 => ['file', "$tmp/site.log", 'a']], $p1, null, $env);
-$mp = proc_open("exec php -S 127.0.0.1:$portaMp $raiz/tests/mock-mp.php", [1 => ['file', "$tmp/mp.log", 'a'], 2 => ['file', "$tmp/mp.log", 'a']], $p2, null, $env);
-register_shutdown_function(function () use ($site, $mp) { proc_terminate($site); proc_terminate($mp); });
+$ip = proc_open("exec php -S 127.0.0.1:$portaIp $raiz/tests/mock-infinitepay.php", [1 => ['file', "$tmp/ip.log", 'a'], 2 => ['file', "$tmp/ip.log", 'a']], $p2, null, $env);
+register_shutdown_function(function () use ($site, $ip) { proc_terminate($site); proc_terminate($ip); });
 usleep(600_000);
 
 $falhas = 0;
@@ -67,16 +66,22 @@ function http(string $metodo, string $url, array $opcoes = []): array
     return $res;
 }
 
-function webhook(string $pagamentoId, string $segredo, ?string $assinaturaForcada = null): array
+function webhook(string $corpo): array
 {
     global $portaSite;
-    $ts = (string) (time() * 1000);
-    $requestId = bin2hex(random_bytes(8));
-    $v1 = $assinaturaForcada ?? hash_hmac('sha256', "id:$pagamentoId;request-id:$requestId;ts:$ts;", $segredo);
-    return http('POST', "http://127.0.0.1:$portaSite/api/webhook.php?data.id=$pagamentoId&type=payment", [
-        'corpo' => json_encode(['action' => 'payment.updated', 'type' => 'payment', 'data' => ['id' => $pagamentoId]]),
-        'headers' => ['Content-Type: application/json', "x-signature: ts=$ts,v1=$v1", "x-request-id: $requestId"],
-    ]);
+    return http('POST', "http://127.0.0.1:$portaSite/api/webhook.php", ['corpo' => $corpo, 'headers' => ['Content-Type: application/json']]);
+}
+
+function aviso(string $token, string $transacao, string $slug): string
+{
+    return json_encode(['invoice_slug' => $slug, 'amount' => 2990, 'paid_amount' => 2990, 'installments' => 1, 'capture_method' => 'pix',
+        'transaction_nsu' => $transacao, 'order_nsu' => $token, 'receipt_url' => 'https://comprovante.exemplo/1', 'items' => []]);
+}
+
+function licencas(): int
+{
+    global $pdo;
+    return (int) $pdo->query('SELECT COUNT(*) FROM licencas')->fetchColumn();
 }
 
 function verificar_licenca(string $licenca, string $publica): ?array
@@ -99,29 +104,32 @@ echo "Checkout\n";
 $r = http('POST', "$base/api/checkout.php", ['corpo' => 'email=ana@exemplo.com']);
 confere($r['status'] === 303 && str_contains($r['headers'], 'erro='), 'sem aceitar a regra, volta pra loja com erro');
 $r = http('POST', "$base/api/checkout.php", ['corpo' => 'email=ana@exemplo.com&aceite=sim']);
-confere($r['status'] === 303 && str_contains($r['headers'], 'https://mp.exemplo/checkout'), 'redireciona para o Mercado Pago');
+confere($r['status'] === 303 && str_contains($r['headers'], 'Location: https://checkout.infinitepay.io/loja-teste/'), 'redireciona para o checkout da InfinitePay');
 $pedido = $pdo->query('SELECT * FROM pedidos ORDER BY id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
-confere($pedido['status'] === 'pendente' && $pedido['mp_preferencia_id'] === 'pref-123', 'pedido criado como pendente');
-$preferencia = json_decode(file_get_contents("$dadosMp.preferencia"), true);
-confere($preferencia['external_reference'] === $pedido['token'] && $preferencia['items'][0]['unit_price'] == 29.9, 'preferência leva o token e o preço');
+confere($pedido['status'] === 'pendente' && str_starts_with((string) $pedido['ip_link_url'], 'https://checkout.infinitepay.io/'), 'pedido pendente com a URL do link guardada');
+$links = array_map(fn ($l) => json_decode($l, true), array_filter(explode("\n", (string) file_get_contents("$dadosIp.links"))));
+$link = end($links);
+confere($link['order_nsu'] === $pedido['token'] && $link['items'][0]['price'] === 2990 && $link['customer']['email'] === 'ana@exemplo.com', 'link leva o pedido, o preço em centavos e o e-mail');
+confere($link['redirect_url'] === "$base/obrigado.php" && $link['webhook']['url'] === "$base/api/webhook.php", 'link leva a volta e o webhook');
+confere($link['options']['single_payment'] === true && strtotime($link['options']['valid_until']) > time(), 'link de uso único e com validade');
 
 $r = http('GET', "$base/api/pedido.php?token={$pedido['token']}");
 confere($r['json']['status'] === 'pendente' && !isset($r['json']['chave']), 'pedido pendente não mostra chave');
 
 echo "Webhook\n";
-file_put_contents($dadosMp, json_encode([
-    '111' => ['id' => 111, 'status' => 'approved', 'transaction_amount' => 29.9, 'currency_id' => 'BRL', 'external_reference' => $pedido['token']],
-    '222' => ['id' => 222, 'status' => 'approved', 'transaction_amount' => 1.0, 'currency_id' => 'BRL', 'external_reference' => $pedido['token']],
+file_put_contents($dadosIp, json_encode([
+    't-ok|s-ok'       => ['order_nsu' => $pedido['token'], 'amount' => 2990],
+    't-baixo|s-baixo' => ['order_nsu' => $pedido['token'], 'amount' => 100],
 ]));
-confere(webhook('111', $segredoWebhook, str_repeat('0', 64))['status'] === 401, 'assinatura falsa é recusada (401)');
-confere(webhook('111', 'outro-segredo')['status'] === 401, 'segredo errado é recusado (401)');
-confere(webhook('222', $segredoWebhook)['status'] === 200, 'pagamento com valor menor é aceito sem liberar');
-$n = (int) $pdo->query('SELECT COUNT(*) FROM licencas')->fetchColumn();
-confere($n === 0, 'valor menor não gera chave');
-confere(webhook('111', $segredoWebhook)['status'] === 200, 'pagamento aprovado responde 200');
-confere(webhook('111', $segredoWebhook)['status'] === 200, 'notificação repetida responde 200');
-$n = (int) $pdo->query('SELECT COUNT(*) FROM licencas')->fetchColumn();
-confere($n === 1, 'notificação repetida não gera segunda chave');
+confere(webhook('isso não é json')['status'] === 400, 'corpo inválido: 400');
+confere(webhook(aviso(str_repeat('a', 32), 't-ok', 's-ok'))['status'] === 200 && licencas() === 0, 'pedido desconhecido é ignorado (200)');
+confere(webhook(aviso($pedido['token'], 't-falso', 's-falso'))['status'] === 200 && licencas() === 0, 'aviso forjado não libera chave (a InfinitePay não confirma)');
+confere(webhook(aviso($pedido['token'], 't-baixo', 's-baixo'))['status'] === 200 && licencas() === 0, 'pagamento com valor menor não libera chave');
+confere(webhook(aviso($pedido['token'], 't-erro', 's-erro'))['status'] === 503, 'InfinitePay fora do ar: 503 para ela reenviar');
+confere(webhook(aviso($pedido['token'], 't-ok', 's-ok'))['status'] === 200, 'pagamento confirmado responde 200');
+$consultas = strlen((string) file_get_contents("$dadosIp.consultas"));
+confere(webhook(aviso($pedido['token'], 't-ok', 's-ok'))['status'] === 200 && licencas() === 1, 'aviso repetido não gera segunda chave');
+confere(strlen((string) file_get_contents("$dadosIp.consultas")) === $consultas, 'pedido já pago nem consulta a InfinitePay de novo');
 $emails = (string) @file_get_contents("$tmp/emails.txt");
 confere(substr_count($emails, 'To: ana@exemplo.com') === 1, 'e-mail com a chave enviado uma vez');
 
@@ -129,6 +137,17 @@ $r = http('GET', "$base/api/pedido.php?token={$pedido['token']}");
 $chave = $r['json']['chave'] ?? '';
 confere($r['json']['status'] === 'pago' && preg_match('/^[0-9A-Z]{5}(-[0-9A-Z]{5}){3}$/', $chave) === 1, 'pedido pago mostra a chave');
 confere(str_contains($emails, $chave), 'a chave do e-mail é a mesma da página');
+
+echo "Volta do checkout\n";
+http('POST', "$base/api/checkout.php", ['corpo' => 'email=bia@exemplo.com&aceite=sim']);
+$pedido2 = $pdo->query('SELECT * FROM pedidos ORDER BY id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+file_put_contents($dadosIp, json_encode(['t-bia|s-bia' => ['order_nsu' => $pedido2['token'], 'amount' => 2990]]));
+$r = http('GET', "$base/obrigado.php?order_nsu={$pedido2['token']}&transaction_nsu=t-falso&slug=s-falso&capture_method=pix");
+confere($r['status'] === 200 && licencas() === 1, 'volta com dados falsos não libera chave');
+$r = http('GET', "$base/obrigado.php?receipt_url=x&order_nsu={$pedido2['token']}&slug=s-bia&capture_method=pix&transaction_nsu=t-bia");
+confere($r['status'] === 200 && str_contains($r['corpo'], "data-token=\"{$pedido2['token']}\"") && licencas() === 2, 'volta do checkout confirma na hora, sem esperar o webhook');
+$r = http('GET', "$base/api/pedido.php?token={$pedido2['token']}");
+confere($r['json']['status'] === 'pago' && isset($r['json']['chave']), 'a chave já aparece na página de obrigado');
 
 echo "Ativação\n";
 $pc1 = hash('sha256', 'pc-1');
@@ -149,15 +168,6 @@ confere($ativar($chave, $pc1)['status'] === 200, 'reativar no mesmo PC funciona'
 $r = $ativar($chave, $pc2);
 confere($r['status'] === 409 && str_contains($r['json']['erro'], 'outro computador'), 'outro PC é recusado (409)');
 
-echo "Reembolso\n";
-file_put_contents($dadosMp, json_encode([
-    '111' => ['id' => 111, 'status' => 'refunded', 'transaction_amount' => 29.9, 'currency_id' => 'BRL', 'external_reference' => $pedido['token']],
-]));
-confere(webhook('111', $segredoWebhook)['status'] === 200, 'webhook de reembolso responde 200');
-confere($ativar($chave, $pc1)['status'] === 403, 'chave reembolsada não ativa mais (403)');
-$r = http('GET', "$base/api/pedido.php?token={$pedido['token']}");
-confere($r['json']['status'] === 'reembolsado', 'pedido marcado como reembolsado');
-
 echo "Admin\n";
 $r = http('POST', "$base/admin/", ['corpo' => 'senha=errada']);
 confere(str_contains($r['corpo'], 'Senha incorreta'), 'senha errada é recusada');
@@ -173,6 +183,14 @@ confere(str_contains($r['corpo'], 'Sessão expirada'), 'ação sem CSRF válido 
 $r = http('POST', "$base/admin/", ['cookie' => $cookie, 'corpo' => "acao=criar&email=teste@exemplo.com&observacao=teste&csrf=$csrf"]);
 confere(preg_match('/Chave criada para teste@exemplo.com: ([0-9A-Z-]{23})/', $r['corpo'], $m) === 1, 'cria chave manual');
 confere($ativar($m[1] ?? '', $pc2)['status'] === 200, 'chave manual ativa normalmente');
+
+echo "Reembolso (marcado no admin)\n";
+$idLicenca = (int) $pdo->query("SELECT id FROM licencas WHERE pedido_id = {$pedido['id']}")->fetchColumn();
+$r = http('POST', "$base/admin/", ['cookie' => $cookie, 'corpo' => "acao=reembolsar&id=$idLicenca&csrf=$csrf"]);
+confere(str_contains($r['corpo'], 'marcado como reembolsado'), 'admin marca o pedido como reembolsado');
+confere($ativar($chave, $pc1)['status'] === 403, 'chave reembolsada não ativa mais (403)');
+$r = http('GET', "$base/api/pedido.php?token={$pedido['token']}");
+confere($r['json']['status'] === 'reembolsado', 'pedido aparece como reembolsado');
 
 $erros = trim((string) @file_get_contents("$tmp/erros.log"));
 $avisosPhp = preg_match('/PHP (Warning|Notice|Deprecated|Fatal)/', $erros . (string) @file_get_contents("$tmp/site.log"));

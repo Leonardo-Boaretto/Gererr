@@ -16,7 +16,7 @@ require __DIR__ . '/src/funcoes.php';
 require __DIR__ . '/src/Banco.php';
 require __DIR__ . '/src/Chave.php';
 require __DIR__ . '/src/Licenca.php';
-require __DIR__ . '/src/MercadoPago.php';
+require __DIR__ . '/src/InfinitePay.php';
 require __DIR__ . '/src/Pedidos.php';
 require __DIR__ . '/src/Email.php';
 require __DIR__ . '/src/layout.php';

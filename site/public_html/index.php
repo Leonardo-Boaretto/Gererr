@@ -112,7 +112,7 @@ cabecalho("$nome: gerenciador de arquivos para Windows, sem conta e sem nuvem");
       <p>Simples, e é bom saber a regra antes de comprar.</p>
     </div>
     <div class="passos">
-      <div class="passo"><h3>Compre na loja</h3><p>Pague com Pix ou cartão pelo Mercado Pago. A chave aparece na tela e chega no seu e-mail.</p></div>
+      <div class="passo"><h3>Compre na loja</h3><p>Pague com Pix ou cartão (em até 12x) pela InfinitePay. A chave aparece na tela e chega no seu e-mail.</p></div>
       <div class="passo"><h3>Instale e cole a chave</h3><p>Baixe o instalador, abra o <?= $nome ?> e cole a chave. Precisa de internet só nesse momento.</p></div>
       <div class="passo"><h3>Pronto, é seu</h3><p>A partir daí o programa funciona offline nesse computador, sem prazo de validade.</p></div>
     </div>
@@ -135,7 +135,7 @@ cabecalho("$nome: gerenciador de arquivos para Windows, sem conta e sem nuvem");
       <ul class="lista-check">
         <li>Todos os recursos, sem versão limitada</li>
         <li>Atualizações da versão 1 inclusas</li>
-        <li>Pix ou cartão pelo Mercado Pago</li>
+        <li>Pix ou cartão pela InfinitePay</li>
       </ul>
       <a class="botao botao--grande" href="loja.php">Comprar agora</a>
     </div>

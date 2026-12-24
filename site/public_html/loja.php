@@ -3,7 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/../app/bootstrap.php';
 
 $nome = e((string) cfg('produto_nome'));
-$aberta = mercado_pago_configurado();
+$aberta = pagamento_configurado();
 $erro = (string) ($_GET['erro'] ?? '');
 
 cabecalho("Loja | $nome");
@@ -43,7 +43,7 @@ cabecalho("Loja | $nome");
         </label>
 
         <button class="botao botao--grande" type="submit" style="width:100%" <?= $aberta ? '' : 'disabled' ?>>Ir para o pagamento</button>
-        <p class="pequeno" style="margin:1rem 0 0;text-align:center">Você vai para o Mercado Pago e pode pagar com Pix ou cartão.</p>
+        <p class="pequeno" style="margin:1rem 0 0;text-align:center">Você vai para a página de pagamento da InfinitePay e pode pagar com Pix ou cartão.</p>
       </form>
     </div>
   </div>

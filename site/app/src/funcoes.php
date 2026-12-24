@@ -23,9 +23,9 @@ function url(string $caminho = ''): string
     return rtrim((string) cfg('url_base'), '/') . '/' . ltrim($caminho, '/');
 }
 
-function mercado_pago_configurado(): bool
+function pagamento_configurado(): bool
 {
-    return cfg('mp_access_token') !== '' && cfg('mp_webhook_secret') !== '';
+    return cfg('ip_handle') !== '';
 }
 
 function responder_json(int $status, array $dados): never

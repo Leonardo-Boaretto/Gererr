@@ -6,8 +6,9 @@ CREATE TABLE IF NOT EXISTS pedidos (
     email            TEXT NOT NULL,
     valor_centavos   INTEGER NOT NULL,
     status           TEXT NOT NULL,
-    mp_preferencia_id TEXT NULL,
-    mp_pagamento_id  TEXT NULL,
+    ip_link_url      TEXT NULL,
+    ip_slug          TEXT NULL,
+    ip_transacao     TEXT NULL,
     criado_em        TEXT NOT NULL,
     pago_em          TEXT NULL
 );

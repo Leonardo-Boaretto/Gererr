@@ -32,9 +32,9 @@ return [
     // --- E-mail ---
     'email_remetente' => 'nao-responda@seudominio.com.br',
 
-    // --- Mercado Pago (deixe vazio até configurar a parte paga) ---
-    // Painel: mercadopago.com.br/developers/panel/app
-    'mp_access_token'   => '',   // APP_USR-... (ou TEST-... para testes)
-    'mp_webhook_secret' => '',   // Webhooks > Configurar notificações > assinatura secreta
-    'mp_api_base'       => 'https://api.mercadopago.com',
+    // --- InfinitePay (deixe vazio até configurar a parte paga) ---
+    // App ou Conta Web > Configurações do Checkout > Habilitar checkout integrado.
+    'ip_handle'   => '',  // sua InfiniteTag, sem o "$"
+    'ip_api_key'  => '',  // opcional, recomendado: inchk_... (link de uso único e com validade)
+    'ip_api_base' => 'https://api.checkout.infinitepay.io',
 ];

@@ -26,47 +26,61 @@ final class Pedidos
     }
 
     /**
-     * Aplica um pagamento lido da API do Mercado Pago (nunca do corpo do webhook).
-     * Idempotente: o Mercado Pago repete notificações, e cada pedido gera no máximo uma chave.
-     * Devolve a chave criada nesta chamada, ou null se nada novo aconteceu.
+     * Confirma na InfinitePay um pagamento avisado pelo webhook ou pela volta do cliente
+     * e, se estiver tudo certo, libera a chave e manda o e-mail.
+     *
+     * Nada do que chega de fora é aceito sem /payment_check: o webhook não é assinado.
+     * Idempotente: só um processo consegue mudar pendente -> pago, então cada pedido
+     * gera no máximo uma chave, mesmo com avisos repetidos ou chegando juntos.
+     * Devolve true se liberou a chave agora.
      */
-    public static function aplicarPagamento(array $pagamento): ?string
+    public static function confirmarPagamento(string $token, string $transacao, string $slug): bool
     {
-        $pedido = self::porToken((string) ($pagamento['external_reference'] ?? ''));
-        if ($pedido === null) {
-            registrar_erro('Pagamento ' . ($pagamento['id'] ?? '?') . ' sem pedido correspondente.');
-            return null;
+        $pedido = self::porToken($token);
+        if ($pedido === null || $pedido['status'] !== 'pendente') {
+            return false; // pedido desconhecido ou já resolvido: não precisa perguntar de novo
         }
-        $status = (string) ($pagamento['status'] ?? '');
-
-        if (in_array($status, ['refunded', 'charged_back'], true)) {
-            Banco::transacao(function () use ($pedido, $status) {
-                Banco::executar('UPDATE pedidos SET status = ? WHERE id = ?', [$status === 'refunded' ? 'reembolsado' : 'estornado', $pedido['id']]);
-                Licenca::revogarPorPedido((int) $pedido['id']);
-            });
-            return null;
+        $formato = '/^[A-Za-z0-9._:-]{1,80}$/';
+        if (!preg_match($formato, $transacao) || !preg_match($formato, $slug)) {
+            return false;
         }
 
-        if ($status !== 'approved') {
-            return null; // pendente, em análise, rejeitado: espera a próxima notificação
+        $retorno = InfinitePay::confirmar($token, $transacao, $slug);
+        if (($retorno['success'] ?? false) !== true || ($retorno['paid'] ?? false) !== true) {
+            return false; // não pago, ou os dados não batem
+        }
+        // amount é o valor cobrado; paid_amount pode ser maior (juros do parcelamento).
+        $valor = (int) ($retorno['amount'] ?? 0);
+        if ($valor < (int) $pedido['valor_centavos']) {
+            registrar_erro("Pedido {$pedido['id']}: valor confirmado ($valor) menor que o preço.");
+            return false;
         }
 
-        $valorPago = (int) round(((float) ($pagamento['transaction_amount'] ?? 0)) * 100);
-        if (($pagamento['currency_id'] ?? '') !== 'BRL' || $valorPago < (int) $pedido['valor_centavos']) {
-            registrar_erro("Pedido {$pedido['id']}: valor ou moeda não conferem (pago $valorPago).");
-            return null;
-        }
-
-        return Banco::transacao(function () use ($pedido, $pagamento) {
-            // Só um processo consegue mudar pendente -> pago; os outros saem sem gerar chave.
+        $chave = Banco::transacao(function () use ($pedido, $transacao, $slug) {
             $mudou = Banco::executar(
-                "UPDATE pedidos SET status = 'pago', mp_pagamento_id = ?, pago_em = ? WHERE id = ? AND status = 'pendente'",
-                [(string) $pagamento['id'], agora(), $pedido['id']]
+                "UPDATE pedidos SET status = 'pago', ip_transacao = ?, ip_slug = ?, pago_em = ? WHERE id = ? AND status = 'pendente'",
+                [$transacao, $slug, agora(), $pedido['id']]
             )->rowCount();
-            if ($mudou === 0) {
-                return null;
-            }
-            return Licenca::criar((string) $pedido['email'], (int) $pedido['id']);
+            return $mudou === 0 ? null : Licenca::criar((string) $pedido['email'], (int) $pedido['id']);
+        });
+        if ($chave === null) {
+            return false;
+        }
+        try {
+            Email::enviarChave((string) $pedido['email'], $chave);
+        } catch (Throwable $erro) {
+            // A chave já está salva e aparece na página; o e-mail é só uma cópia.
+            registrar_erro("Pedido {$pedido['id']}: e-mail não enviado: " . $erro->getMessage());
+        }
+        return true;
+    }
+
+    /** Reembolso feito pelo app da InfinitePay: o admin marca aqui e a chave é cancelada. */
+    public static function marcarReembolsado(int $pedidoId): void
+    {
+        Banco::transacao(function () use ($pedidoId) {
+            Banco::executar("UPDATE pedidos SET status = 'reembolsado' WHERE id = ?", [$pedidoId]);
+            Licenca::revogarPorPedido($pedidoId);
         });
     }
 

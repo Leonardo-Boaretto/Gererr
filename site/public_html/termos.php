@@ -28,7 +28,7 @@ cabecalho("Termos e privacidade | $nome");
     <h2>4. Dados que guardamos</h2>
     <ul>
       <li><strong>E-mail</strong>: para mandar a chave e atender você no suporte.</li>
-      <li><strong>Dados do pagamento</strong>: processados pelo Mercado Pago. Nós não vemos nem guardamos dados de cartão.</li>
+      <li><strong>Dados do pagamento</strong>: processados pela InfinitePay. Nós não vemos nem guardamos dados de cartão.</li>
       <li><strong>Identificador do computador</strong>: um código embaralhado (hash) gerado na ativação. Ele não revela seu nome, seus arquivos nem nada do que está no PC.</li>
     </ul>
     <p>O <?= $nome ?> não coleta dados de uso e não envia informações sobre seus arquivos. Você pode pedir a exclusão dos seus dados pelo e-mail de suporte, sabendo que, sem eles, não conseguimos reenviar sua chave.</p>
